@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Новогодние часы и игры</title>
+<meta name="claude:search" content="Новогоднее приложение на русском: точные часы, таймер до полуночи, поздравление в 00:00 и десять мини-игр, включая вид сверху на город с машинами и погоней. Тёмно-синее небо, снег и золотые цифры.">
+<style>
+:root{color-scheme:dark;--bg:#14214a;--card:#203267;--ink:#f3f6ff;--gold:#ffd166;--red:#e5484d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;text-align:center}
+main{max-width:460px;margin:auto;padding:16px}
+#clock{font:700 clamp(3rem,17vw,5rem) Georgia,serif;font-variant-numeric:tabular-nums;color:var(--gold)}
+#left{font-size:1.8rem;font-variant-numeric:tabular-nums}
+button,input{font:inherit;border:0;border-radius:10px;padding:10px;background:var(--card);color:var(--ink)}
+button{cursor:pointer}
+#menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+canvas{width:100%;max-width:360px;background:#0c1330;border-radius:10px;touch-action:none}
+.grid{display:grid;gap:6px;max-width:300px;margin:auto}
+.grid button{aspect-ratio:1;font-size:1.7rem;padding:0}
+#pad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin-top:8px}
+#pad button{touch-action:none;user-select:none;-webkit-user-select:none}
+#party{position:fixed;inset:0;background:#7a1230ee;display:none;place-content:center;padding:24px;z-index:5;font-size:1.3rem}
+#party h1{font:700 2.6rem Georgia,serif;color:var(--gold)}
+#snow{position:fixed;inset:0;width:100%;height:100%;max-width:none;background:none;pointer-events:none;z-index:6}
+#pad[hidden]{display:none}button{min-height:44px;touch-action:manipulation}button:hover{filter:brightness(1.2)}
+canvas{-webkit-user-select:none;user-select:none}#game canvas{max-width:min(100%,360px)}
+@media(min-width:800px){main{max-width:980px;display:grid;grid-template-columns:1fr 1.2fr;column-gap:32px;align-content:start}main>*{grid-column:1}#clock{font-size:5rem}#name{grid-column:2;grid-row:1}#info{grid-column:2;grid-row:2}#game{grid-column:2;grid-row:3/span 5}#pad{grid-column:2;grid-row:8}#game canvas{max-width:min(100%,65vh)}}
+@media(hover:hover) and (pointer:fine){#pad{display:none}}
+#pad{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:8px;margin:0;z-index:4;grid-template-columns:repeat(3,48px);gap:4px}
+#pad button{background:#203267cc;border:1px solid #fff6;padding:0;height:48px}
+@media(hover:hover) and (pointer:fine){#pad:not([hidden]){display:grid}}
+</style></head><body>
+<canvas id="snow"></canvas>
+<div id="party"><h1></h1><p>Пусть в новом году будет много здоровья, радости, удачи и тепла в доме. Пусть мечты сбываются, а близкие будут рядом! 🎄🎆</p><button onclick="wish()">Ещё поздравление</button> <button onclick="party.style.display='none'">Закрыть</button></div>
+<main>
+<div id="clock"></div><div id="date"></div>
+<p id="cap"></p><div id="left"></div>
+<p><button id="test">Посмотреть поздравление</button></p>
+<div id="menu"></div>
+<h2 id="name"></h2><p id="info"></p><div id="game"></div><div id="pad" hidden></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),R=n=>Math.random()*n|0,two=n=>String(n).padStart(2,'0');
+let last=new Date(),shown;
+const wishes=[
+'Пусть в новом году будет много здоровья, радости, удачи и тепла в доме. Пусть мечты сбываются, а близкие будут рядом! 🎄🎆',
+'Пусть каждый день нового года приносит хотя бы один повод улыбнуться. Счастья тебе и твоим родным! ✨',
+'Желаю, чтобы всё задуманное получилось, а трудности проходили стороной. С праздником! 🥂',
+'Пусть дом будет полон смеха, стол — вкусной еды, а сердце — спокойствия. 🏠',
+'Новых друзей, ярких путешествий и смелых побед в новом году! 🌍',
+'Пусть учёба и работа радуют, а на отдых всегда хватает времени. 📚',
+'Крепкого здоровья родителям, бабушкам, дедушкам и всей семье! ❤️',
+'Пусть Дед Мороз принесёт мешок удачи и ни одного уголька! 🎅',
+'Желаю, чтобы деньги водились, телефон не разряжался, а интернет не тормозил. 📱',
+'Пусть этот год станет временем добрых новостей и приятных сюрпризов. 🎁',
+'Мира, согласия и тёплых встреч с теми, кого любишь. 🕊️',
+'Пусть снег приносит радость, мандарины будут сладкими, а желания исполнятся! 🍊'];
+let w=0;function wish(){party.querySelector('p').textContent=wishes[w++%wishes.length]}
+function greet(y){wish();party.querySelector('h1').textContent='С Новым '+y+' годом!';party.style.display='grid'}
+function tick(){const n=new Date(),y=n.getFullYear();
+clock.textContent=n.toLocaleTimeString('ru-RU');$('date').textContent=n.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const newDay=n.getMonth()==0&&n.getDate()==1;
+if(newDay&&shown!=y){shown=y;greet(y)}
+let s=Math.max(0,Math.ceil((new Date(y+1,0,1)-n)/1000));
+cap.textContent=newDay?'Праздник наступил! До следующего Нового года:':'До '+(y+1)+' года осталось:';
+left.textContent=(s>=86400?(s/86400|0)+' дн. ':'')+[s/3600%24,s/60%60,s%60].map(v=>two(v|0)).join(':')}
+setInterval(tick,200);tick();
+test.onclick=()=>greet(new Date().getFullYear()+(new Date().getMonth()?1:0));
+const sc=snow.getContext('2d'),fl=Array.from({length:60},()=>[Math.random(),Math.random(),1+R(3)]);
+(function fall(){snow.width=innerWidth;snow.height=innerHeight;sc.fillStyle='#fff9';
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)for(const f of fl){f[1]=(f[1]+f[2]/1500)%1;sc.fillRect(f[0]*snow.width,f[1]*snow.height,f[2],f[2])}
+requestAnimationFrame(fall)})();
+
+let timer,keys={},box=$('game'),x;
+const say=t=>info.textContent=t;
+const hit=(a,b,d)=>Math.hypot(a.x-b.x,a.y-b.y)<d;
+function canvas(h=360){box.innerHTML='';const c=document.createElement('canvas');c.width=360;c.height=h;box.append(c);x=c.getContext('2d');return c}
+function rect(a,b,w,h,c){x.fillStyle=c;x.fillRect(a,b,w,h)}
+function text(t,a,b,s=20){x.fillStyle='#fff';x.font=s+'px system-ui';x.textAlign='center';x.fillText(t,a,b)}
+function loop(f,ms=30){timer=setInterval(f,ms)}
+function pad(extra){$('pad').hidden=false;$('pad').innerHTML='';
+[['',''],['▲','ArrowUp'],[extra?'🚗':'','KeyE'],['◀','ArrowLeft'],['▼','ArrowDown'],['▶','ArrowRight']].forEach(([l,k])=>{const b=document.createElement('button');b.textContent=l;if(!l)b.style.visibility='hidden';
+b.onpointerdown=e=>{e.preventDefault();b.releasePointerCapture(e.pointerId);keys[k]=1};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=0;$('pad').append(b)})}
+const alias={KeyW:'ArrowUp',KeyA:'ArrowLeft',KeyS:'ArrowDown',KeyD:'ArrowRight',Space:'KeyE'},code=e=>alias[e.code]||e.code;
+onkeydown=e=>{const k=code(e);if(!$('pad').hidden&&(k.startsWith('Arrow')||k=='KeyE')){keys[k]=1;e.preventDefault()}};
+onkeyup=e=>keys[code(e)]=0;onblur=()=>keys={};
+function buttons(list,cols,f){const d=document.createElement('div');d.className='grid';d.style.gridTemplateColumns=`repeat(${cols},1fr)`;list.forEach((l,i)=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>f(i,b);d.append(b)});box.append(d);return d}
+
+function dot(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+function box4(a,b,w,h,r,c){x.fillStyle=c;x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.rect(a,b,w,h);x.fill()}
+function drawCar(a,b,g,c){x.save();x.translate(a,b);x.rotate(g);
+x.fillStyle='#fff2a822';x.beginPath();x.moveTo(18,-7);x.lineTo(70,-24);x.lineTo(70,24);x.lineTo(18,7);x.fill();
+box4(-17,-9,38,23,7,'#0005');for(const u of [-12,8])for(const v of [-13,9])box4(u,v,9,4,1,'#111');
+box4(-19,-11,38,22,7,c);box4(-9,-9,19,18,4,'#132838');box4(-6,-8,11,16,3,c);
+rect(16,-9,3,5,'#fff7b0');rect(16,4,3,5,'#fff7b0');rect(-19,-9,3,5,'#f33');rect(-19,4,3,5,'#f33');x.restore()}
+function city(){canvas();pad(1);say('ПК: стрелки или WASD, E или пробел для машины. Телефон: кнопки под игрой. Доезжай до жёлтой метки за деньги. Удары машин злят полицию!');
+const road=()=>100+R(5)*200,p={x:100,y:100},cars=[],cops=[];let vx=0,vy=0,walk=0,car,money=0,heat=0,goal={x:road(),y:road()},eDown,hp=100;
+for(let i=0;i<14;i++)cars.push({x:i?road():130,y:i?R(1000):100,v:i?2:0,c:['#e5484d','#4cc9f0','#80ed99','#f4a261'][i%4]});
+const onRoad=(a,b)=>a>0&&b>0&&a<1000&&b<1000&&(Math.abs(a%200-100)<34||Math.abs(b%200-100)<34);
+loop(()=>{if(hp<=0){text('Тебя поймали! Нажми на игру ещё раз',180,180,16);return}
+if(keys.KeyE&&!eDown){if(car){car=null}else{car=cars.find(c=>hit(c,p,45));if(car){car.v=0;p.x=car.x;p.y=car.y}}}eDown=keys.KeyE;
+const s=car?6:2.5,k0=car?.07:1;vx+=(((keys.ArrowRight|0)-(keys.ArrowLeft|0))*s-vx)*k0;vy+=(((keys.ArrowDown|0)-(keys.ArrowUp|0))*s-vy)*k0;const dx=vx,dy=vy;
+if(onRoad(p.x+dx,p.y))p.x+=dx;else vx=0;if(onRoad(p.x,p.y+dy))p.y+=dy;else vy=0;
+if(car){car.x=p.x;car.y=p.y}
+for(const c of cars){if(c==car)continue;c.y=(c.y+c.v)%1000;if(car&&hit(c,car,24)){heat=Math.min(3,heat+1);c.y=(c.y+150)%1000}}
+if(hit(p,goal,30)){money+=100;goal={x:road(),y:road()}}
+if(car){const m=Math.hypot(vx,vy);if(m>.4)car.a=Math.atan2(vy,vx)}else if(dx||dy)walk+=.3;
+if(cops.length<heat)cops.push({x:road(),y:p.y<500?950:50});
+for(const k of cops){k.x+=Math.sign(p.x-k.x)*2.3;k.y+=Math.sign(p.y-k.y)*2.3;if(hit(k,p,20))hp-=1;if(!hit(k,p,900))heat=0}
+if(!heat)cops.length=0;
+x.save();rect(0,0,360,360,'#22303a');x.translate(180-p.x,180-p.y);
+rect(0,0,1000,1000,'#3a3d45');
+x.strokeStyle='#e9c46a';x.lineWidth=2;x.setLineDash([14,12]);for(let i=100;i<1000;i+=200){x.beginPath();x.moveTo(i,0);x.lineTo(i,1000);x.moveTo(0,i);x.lineTo(1000,i);x.stroke()}x.setLineDash([]);
+for(let i=0;i<5;i++)for(let j=0;j<5;j++){const a=i*200-60,b=j*200-60;rect(a,b,120,120,'#aab3bd');rect(a+14,b+14,100,100,'#0006');
+rect(a+10,b+10,96,96,['#6d4c41','#546e7a','#7b5e7b','#8d6e63'][(i+j*3)%4]);rect(a+18,b+18,80,80,'#0002');
+for(let u=0;u<3;u++)for(let v=0;v<3;v++)rect(a+28+u*24,b+28+v*24,12,10,(u*v+i+j)%3?'#ffd97a':'#263238');
+for(const [tx,ty] of [[5,5],[115,5],[5,115],[115,115]]){dot(a+tx,b+ty,7,'#1b5e3a');dot(a+tx-2,b+ty-2,3,'#eef')}}
+x.strokeStyle='#ffd166';x.lineWidth=3;x.beginPath();x.arc(goal.x,goal.y,14+Math.sin(Date.now()/200)*3,0,7);x.stroke();
+for(const c of cars)drawCar(c.x,c.y,c.a??Math.PI/2,c.c);
+for(const k of cops){drawCar(k.x,k.y,Math.atan2(p.y-k.y,p.x-k.x),'#eceff1');dot(k.x,k.y,5,Date.now()%400<200?'#f22':'#26f')}
+if(!car){const l=Math.sin(walk)*4;dot(p.x-4,p.y+8+l,3,'#222');dot(p.x+4,p.y+8-l,3,'#222');dot(p.x,p.y+2,8,'#c62828');dot(p.x,p.y-6,5,'#ffcc99')}
+x.restore();rect(0,0,360,28,'#000a');text('💰'+money+'  ❤'+hp+'  Розыск: '+'★'.repeat(heat),180,20,16);
+x.fillStyle='#ffd166';x.beginPath();const a=Math.atan2(goal.y-p.y,goal.x-p.x);x.arc(180+Math.cos(a)*60,180+Math.sin(a)*60,5,0,7);x.fill()})}
+
+function snake(){canvas();pad();say('Собирай мандарины.');let s=[[9,9]],d=[1,0],f=[4,4],over;
+loop(()=>{if(over)return;const n=keys.ArrowUp?[0,-1]:keys.ArrowDown?[0,1]:keys.ArrowLeft?[-1,0]:keys.ArrowRight?[1,0]:d;if(n[0]!=-d[0]||n[1]!=-d[1])d=n;
+const h=[(s[0][0]+d[0]+18)%18,(s[0][1]+d[1]+18)%18];over=s.some(q=>q+''==h);s.unshift(h);if(h+''==f)f=[R(18),R(18)];else s.pop();
+rect(0,0,360,360,'#0c1330');s.forEach(q=>rect(q[0]*20,q[1]*20,19,19,'#80ed99'));text('🍊',f[0]*20+10,f[1]*20+17);text(over?'Конец! Очки: '+(s.length-2):'Очки: '+(s.length-1),180,24)},150)}
+
+function bricks(){canvas();pad();say('Разбей все льдинки.');let p=140,b={x:180,y:300,a:3,b:-4},w=[],over;for(let i=0;i<32;i++)w.push({x:i%8*45+2,y:(i/8|0)*20+30});
+loop(()=>{if(over)return;p=Math.max(0,Math.min(280,p+((keys.ArrowRight|0)-(keys.ArrowLeft|0))*7));b.x+=b.a;b.y+=b.b;if(b.x<6||b.x>354)b.a*=-1;if(b.y<6)b.b*=-1;
+if(b.y>336&&b.y<346&&b.x>p&&b.x<p+80){b.b=-4;b.a=(b.x-p-40)/9}
+const i=w.findIndex(q=>b.x>q.x&&b.x<q.x+41&&b.y>q.y&&b.y<q.y+16);if(i>=0){w.splice(i,1);b.b*=-1}
+rect(0,0,360,360,'#0c1330');w.forEach(q=>rect(q.x,q.y,41,16,'#4cc9f0'));rect(p,342,80,10,'#ffd166');rect(b.x-5,b.y-5,10,10,'#fff');
+if(b.y>360||!w.length){over=1;text(w.length?'Мяч упал!':'Победа!',180,200,30)}})}
+
+function gifts(){canvas();pad();say('Лови подарки, не лови уголь. 30 секунд.');let p=180,it=[],n=0,t=1000;
+loop(()=>{if(t--<=0){text('Время! Очки: '+n,180,180,28);return}p=Math.max(20,Math.min(340,p+((keys.ArrowRight|0)-(keys.ArrowLeft|0))*8));
+if(t%20==0)it.push({x:20+R(320),y:0,g:R(4)>0});rect(0,0,360,360,'#0c1330');
+it=it.filter(o=>{o.y+=4;text(o.g?'🎁':'🪨',o.x,o.y,28);if(o.y>320&&o.y<350&&Math.abs(o.x-p)<30){n+=o.g?1:-2;return 0}return o.y<380});text('🧺',p,345,44);text('Очки: '+n,60,24)})}
+
+function balls(){const c=canvas();say('Нажимай на снежки. 30 секунд.');let o={x:180,y:180},n=0,end=Date.now()+30000;
+c.onpointerdown=e=>{const r=c.getBoundingClientRect(),q={x:(e.clientX-r.left)*360/r.width,y:(e.clientY-r.top)*360/r.height};if(Date.now()<end&&hit(q,o,30)){n++;o={x:30+R(300),y:60+R(270)}}};
+loop(()=>{rect(0,0,360,360,'#0c1330');const s=Math.max(0,Math.ceil((end-Date.now())/1000));if(s)text('⚪',o.x,o.y+14,40);text('Очки: '+n+'  Время: '+s,180,28)})}
+
+function xo(){say('Ты играешь ❌.');const f=Array(9).fill('');let over;
+const win=m=>['012','345','678','036','147','258','048','246'].some(l=>[...l].every(i=>f[i]==m));
+const d=buttons(f,3,i=>{if(f[i]||over)return;const set=(j,m)=>{f[j]=m;d.children[j].textContent=m;if(win(m)){over=1;say(m=='❌'?'Ты победил!':'Победил компьютер.')}};set(i,'❌');
+const e=f.map((v,j)=>v?-1:j).filter(j=>j>=0);if(!over&&!e.length)say('Ничья.');if(over||!e.length)return;
+const best=m=>e.find(j=>{f[j]=m;const w=win(m);f[j]='';return w});set(best('⭕')??best('❌')??e[R(e.length)],'⭕')})}
+
+function memory(){say('Найди все пары.');const a=[...'🎄🎁⛄🍊🔔🎅❄🦌'],c=[...a,...a].sort(()=>Math.random()-.5);let open=[],n=0,found=0;
+buttons(c.map(()=>'?'),4,(i,b)=>{if(open.length>1||b.textContent!='?')return;b.textContent=c[i];open.push(b);if(open.length<2)return;n++;
+if(open[0].textContent==b.textContent){open=[];if(++found==8)say('Победа! Ходов: '+n)}else setTimeout(()=>{open.forEach(q=>q.textContent='?');open=[]},700)})}
+
+function guess(){say('Я загадал число от 1 до 100.');const s=1+R(100),i=document.createElement('input');let n=0;i.type='number';box.append(i);i.onkeydown=e=>{if(e.key=='Enter')box.querySelector('.grid button').click()};
+buttons(['Проверить'],1,()=>{const v=+i.value;if(!v)return;n++;say(v<s?'Больше!':v>s?'Меньше!':'Угадал за '+n+' попыток!')})}
+
+function rps(){say('Камень, ножницы или бумага?');let a=0,b=0;const h=['✊','✌','✋'];
+buttons(h,3,i=>{const c=R(3),r=(c-i+3)%3;if(r==1)a++;if(r==2)b++;say(`Компьютер: ${h[c]}. ${['Ничья','Ты выиграл','Ты проиграл'][r]}. Счёт ${a}:${b}`)})}
+
+function math(){let n=0;(function next(){box.innerHTML='';const a=2+R(11),b=2+R(11),r=a*b,o=[r,r+a,r-b,r+1].sort(()=>Math.random()-.5);say(`Сколько будет ${a} × ${b}? Очки: ${n}`);
+buttons(o,2,i=>{n=o[i]==r?n+1:0;next()})})()}
+
+[['🚓 Ночной город',city],['🐍 Змейка',snake],['🧊 Льдинки',bricks],['🎁 Лови подарки',gifts],['⚪ Снежки',balls],['❌ Крестики-нолики',xo],['🃏 Найди пару',memory],['🔢 Угадай число',guess],['✊ Камень-ножницы',rps],['✖ Умножение',math]].forEach(([n,f])=>{const b=document.createElement('button');b.textContent=n;
+b.onclick=()=>{clearInterval(timer);keys={};box.innerHTML='';$('pad').hidden=true;$('name').textContent=n;f();$('name').scrollIntoView()};menu.append(b)});
+</script></body></html>
